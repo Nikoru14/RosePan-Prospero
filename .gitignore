@@ -19,6 +19,7 @@ __pycache__/
 # Build trees
 cmake-build-*/
 build/
+build-*/
 out/
 
 # Smoke-run screenshots of the game, kept local (tus.py finish runs git add -A)
