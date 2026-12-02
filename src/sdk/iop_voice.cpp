@@ -44,6 +44,7 @@
  * ======================================================================== */
 
 #include "iop_voice.h"
+#include "rosepan/os/rosepan_thread.h"
 
 #include "libsd.h"
 #include "iop_reverb.h"
@@ -155,6 +156,7 @@ static SDL_AudioStream *out_stream;
 static SDL_Mutex      *voice_mutex;
 static SDL_Thread     *voice_thread;
 static int             voice_quit;
+static int             voice_paused;
 static int             voice_ready;
 static u_short         master_voll[IOP_VOICE_CORES];
 static u_short         master_volr[IOP_VOICE_CORES];
@@ -1050,7 +1052,8 @@ void RosePan_VoiceInit(void)
         return;
     }
 
-    SDL_ResumeAudioDevice(audio_dev);
+    if (!voice_paused)
+        SDL_ResumeAudioDevice(audio_dev);
 
     const char *dump_path = getenv("ROSEPAN_AUDIO_DUMP");
     if (dump_path != NULL && dump_path[0] != '\0')
@@ -1063,13 +1066,26 @@ void RosePan_VoiceInit(void)
     }
 
     voice_quit   = 0;
-    voice_thread = SDL_CreateThread(VoiceThreadMain, "iop_voice", NULL);
+    voice_thread = RosePan_SdlThreadCreate(VoiceThreadMain, "iop_voice", NULL);
     if (voice_thread == NULL)
         printf("iop_voice: SDL_CreateThread failed: %s\n", SDL_GetError());
 
     voice_ready = 1;
     printf("iop_voice: audio device %u open, %d voices, mixed\n",
            (unsigned)audio_dev, IOP_VOICE_NUM);
+}
+
+/* The whole sound output held (the PS5's home screen).  The mixer only mixes
+ * what the device has room for, so it waits with it. */
+void RosePan_VoiceSetPaused(int paused)
+{
+    voice_paused = paused != 0;
+    if (audio_dev == 0)
+        return;
+    if (paused)
+        SDL_PauseAudioDevice(audio_dev);
+    else
+        SDL_ResumeAudioDevice(audio_dev);
 }
 
 void RosePan_VoiceShutdown(void)

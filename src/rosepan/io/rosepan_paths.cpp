@@ -29,6 +29,10 @@
 
 #include "../rosepan_config.h"
 
+#ifdef __PROSPERO__
+#include "../rosepan_ps5.h"
+#endif
+
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_iostream.h>
 #include <SDL3/SDL_log.h>
@@ -62,6 +66,10 @@ bool IsSlash(char ch)
 /* Existence through SDL, so an APK asset and a real file both answer. */
 bool FileExists(const std::string &path)
 {
+#ifdef __PROSPERO__
+    /* (a title's stat is not relied on: the file is opened) */
+    return RosePan_Ps5IsFile(path.c_str()) != 0;
+#endif
     SDL_IOStream *io = SDL_IOFromFile(path.c_str(), "rb");
     if (io == nullptr)
     {
@@ -73,6 +81,13 @@ bool FileExists(const std::string &path)
 
 bool DirExists(const std::string &path)
 {
+#ifdef __PROSPERO__
+    /* The console's /data is case-sensitive, and a disc's folders are often
+     * copied in lower case (data/cmntex). */
+    char spelt[1024];
+    return RosePan_Ps5ResolveCase(path.c_str(), spelt, sizeof(spelt)) != 0 &&
+           !RosePan_Ps5IsFile(spelt);
+#endif
     std::error_code ec;
     return std::filesystem::is_directory(path, ec);
 }
@@ -209,6 +224,14 @@ std::string ParentOf(const std::string &path)
  */
 void AppendSearchRoots(std::vector<std::string> *out)
 {
+#ifdef __PROSPERO__
+    /* A title has no working directory (a relative path is refused) and its
+     * executable is in /app0: the game's files go in the user folder,
+     * /data/RosePan, or, packaged with the title, in /app0. */
+    out->push_back(RosePan_Ps5UserDir());
+    out->push_back(RosePan_Ps5AppDir());
+    return;
+#endif
     const char *base = SDL_GetBasePath();
 
     if (base != nullptr && base[0] != '\0' && !IsAssetUrl(base))
@@ -242,6 +265,10 @@ void AppendSearchRoots(std::vector<std::string> *out)
  */
 void MigrateLegacyUserData(const std::string &user_dir)
 {
+#ifdef __PROSPERO__
+    (void)user_dir;
+    return; /* (nothing was ever beside the title's executable) */
+#endif
     const char *base = SDL_GetBasePath();
 
     if (base == nullptr || base[0] == '\0' || IsAssetUrl(base))
@@ -313,7 +340,11 @@ std::string ComputeUserDir()
 {
     std::string dir;
 
+#ifdef __PROSPERO__
+    char *pref = SDL_strdup(RosePan_Ps5UserDir());
+#else
     char *pref = SDL_GetPrefPath("Mikompilation", "RosePan");
+#endif
     if (pref != nullptr && pref[0] != '\0')
     {
         dir = WithTrailingSlash(pref);
@@ -364,6 +395,18 @@ std::string ExistingIsoSpelling(const std::string &path)
     {
         return versioned;
     }
+#ifdef __PROSPERO__
+    /* The console's /data is case-sensitive, and a disc's files are often
+     * copied in lower case (data/cmntex/loading.bin). */
+    char spelt[1024];
+    for (const std::string &name : {path, versioned})
+    {
+        if (RosePan_Ps5ResolveCase(name.c_str(), spelt, sizeof(spelt)) && FileExists(spelt))
+        {
+            return spelt;
+        }
+    }
+#endif
     return std::string();
 }
 
@@ -481,8 +524,12 @@ std::string ComputeDataDir()
         SDL_Log("RosePan paths: data   = %s  (discovered)", dir.c_str());
 
         /* Record it, so the file says where the game is reading from and the
-         * player can repoint it without having to guess the key. */
+         * player can repoint it without having to guess the key.  Not on the
+         * PS5: the player cannot pick a folder there, so it is looked for at
+         * each launch (/data/RosePan, else the title's own folder). */
+#ifndef __PROSPERO__
         RosePan_ConfigSetDataFolder(dir.c_str());
+#endif
         return dir;
     }
 
@@ -499,6 +546,13 @@ std::string ComputeDataDir()
                 "its files");
         return dir;
     }
+
+#ifdef __PROSPERO__
+    /* The console has no file dialog: say where the files go. */
+    RosePan_Ps5Notify("RosePan: game files not found. Copy the disc's files "
+                      "(the DATA folder and the rest of the disc's root) to %s",
+                      RosePan_Ps5UserDir());
+#endif
 
     /* Nothing found.  The executable's directory is the honest guess and gives
      * the loader's diagnostics a sensible path to name. */
@@ -523,6 +577,13 @@ const std::string &DataDir()
 std::string ComputeAssetsDir()
 {
     std::string dir;
+
+#ifdef __PROSPERO__
+    /* The title folder, read-only. */
+    dir = RosePan_Ps5AppDir();
+    SDL_Log("RosePan paths: assets = %s", dir.c_str());
+    return dir;
+#endif
 
     const char *base = SDL_GetBasePath();
 

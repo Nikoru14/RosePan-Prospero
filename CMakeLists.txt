@@ -42,6 +42,10 @@ endif()
 set(ROSEPAN_SIBLING_EXTERN "${_rosepan_sibling_extern}"
         CACHE PATH "extern/ of a ReiPan or MioPan checkout, used for FFmpeg/shadercross when RosePan has none.")
 
+# PlayStation 5 homebrew: dependency options for the ps5-payload-sdk toolchain
+# (see "PlayStation 5" in the README).
+include(ps5)
+
 include(sdl3)
 include(spdlog)
 include(cglm)
@@ -149,7 +153,10 @@ set(ROSEPAN_PREFIX_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/src/sdk/pc_prefix.h")
 if(MSVC)
     target_compile_options(RosePan PRIVATE "/FI${ROSEPAN_PREFIX_HEADER}")
 else()
-    target_compile_options(RosePan PRIVATE -include "${ROSEPAN_PREFIX_HEADER}")
+    # (C++ only: the PS5 build adds the console's own C files)
+    target_compile_options(RosePan PRIVATE
+        "$<$<COMPILE_LANGUAGE:CXX>:-include>"
+        "$<$<COMPILE_LANGUAGE:CXX>:${ROSEPAN_PREFIX_HEADER}>")
 endif()
 
 # ---- aliasing ------------------------------------------------------------
@@ -180,5 +187,9 @@ if(MSVC)
         /Zc:preprocessor
     )
 else()
-    target_compile_options(RosePan PRIVATE -w -fpermissive)
+    target_compile_options(RosePan PRIVATE -w $<$<COMPILE_LANGUAGE:CXX>:-fpermissive>)
+endif()
+
+if(PS5)
+    rosepan_ps5_title(RosePan)
 endif()

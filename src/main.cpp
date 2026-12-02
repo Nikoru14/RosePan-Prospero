@@ -38,6 +38,11 @@
 
 #include "rosepan/io/rosepan_log.h"
 #include "rosepan/os/rosepan_host.h"
+#include "rosepan/rosepan_ps5.h"
+
+#ifdef __PROSPERO__
+#include <SDL3/SDL_hints.h>
+#endif
 #include "rosepan/rendering/rosepan_renderer.h"
 #include "rosepan/rosepan_memory.h"
 
@@ -218,6 +223,11 @@ void mainLoop(void)
     for (;;)
     {
         // PC: the renderer's frame (ReiPan's pre_super / SendDMAMain hooks).
+#ifdef __PROSPERO__
+        // PC (PS5): held here while the console's home screen has the
+        // controller, sound paused; counts the game's frames for the log.
+        RosePan_Ps5FrameTick();
+#endif
         RosePan_RendererBeginFrame();
         REG_RCNT0_COUNT = 0;
         g_taskMan.m_timer.update();
@@ -375,6 +385,19 @@ int main(int argc, char **argv)
 {
     s_argc = argc;
     s_argv = argv;
+#ifdef __PROSPERO__
+    // PC (PS5): the console's own drivers (ps5/sdl): the screen through
+    // VK_KHR_display on RADV, AudioOut, and the controllers through scePad.
+    // Before the first SDL_Init, which the host makes.
+    SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "ps5");
+    SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "ps5");
+    SDL_SetHint(SDL_HINT_GPU_DRIVER, "vulkan");
+#endif
     RosePan_LogInit();
+#ifdef __PROSPERO__
+    RosePan_Ps5Notify("%s starting. Log: %srosepan.log", ROSEPAN_PS5_BUILD_LABEL,
+                      RosePan_Ps5UserDir());
+    RosePan_Ps5StartWatch();
+#endif
     return RosePan_HostMain(GameMain);
 }

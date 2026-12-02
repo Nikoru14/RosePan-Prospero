@@ -1,5 +1,6 @@
 #include "rosepan_renderer.h"
 #include "rosepan/os/rosepan_host.h"
+#include "rosepan/rosepan_ps5.h"
 
 #include "../gs/rosepan_gs.h"
 #include "../io/rosepan_file.h"
@@ -2823,6 +2824,14 @@ bool GradeIsIdentity()
  */
 bool NeedsPresentPass()
 {
+#ifdef __PROSPERO__
+    /* PS5: always.  SDL_GPU's Vulkan swapchain images are colour targets and
+     * copy destinations only -- not sampled, not copied or blitted from --
+     * and anything that reads the frame back (a capture, a glow pass) faults
+     * RADV on the console with a garbage image view (ReiPan found it).  Drawn
+     * into the output texture instead, the frame is an ordinary texture. */
+    return true;
+#endif
     return HdrCompositionIsHdr(g_hdr_composition) || !GradeIsIdentity() ||
            (g_output_format != SDL_GPU_TEXTUREFORMAT_INVALID &&
             g_output_format != g_swapchain_format);
@@ -3852,6 +3861,10 @@ void PumpEvents()
 
         if (event.type == SDL_EVENT_QUIT)
         {
+#ifdef __PROSPERO__
+            /* (a title that calls exit() gets a crash dialog) */
+            RosePan_Ps5Exit(0);
+#endif
             std::exit(0);
         }
 
@@ -8207,6 +8220,10 @@ void CreateWindowAndDevice(void *ok)
     if (g_device == nullptr)
     {
         LogSdlError("SDL_CreateGPUDevice");
+#ifdef __PROSPERO__
+        RosePan_Ps5Notify("RosePan could not start the GPU: %s", SDL_GetError());
+        RosePan_Ps5VulkanReport();
+#endif
         return;
     }
 

@@ -19,6 +19,7 @@
  * ======================================================================== */
 
 #include "iop_host.h"
+#include "rosepan/os/rosepan_thread.h"
 
 #if defined(_WIN32)
 /* Declared by hand rather than via <windows.h>: that header defines u_long and
@@ -391,7 +392,7 @@ int RosePan_IopStartThread(int thid, void *arg)
 
     IopLock();
     th->exited = 0;
-    th->thread = SDL_CreateThread(IopThreadMain, "iop", th);
+    th->thread = RosePan_SdlThreadCreate(IopThreadMain, "iop", th);
     th->starting = 0;
     if (th->thread == NULL)
     {
@@ -845,7 +846,7 @@ int RosePan_IopStartHardTimer(int timer_id)
         return -1;
 
     timer->running = 1;
-    timer->thread  = SDL_CreateThread(IopTimerMain, "iop-timer", timer);
+    timer->thread  = RosePan_SdlThreadCreate(IopTimerMain, "iop-timer", timer);
 
     return timer->thread != NULL ? 0 : -1;
 }

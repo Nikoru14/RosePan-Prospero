@@ -54,6 +54,10 @@ extern "C" {
 void RosePan_VoiceInit(void);
 void RosePan_VoiceShutdown(void);
 
+/* Holds the whole sound output, or lets it go again (the PS5 pauses it while
+ * the home screen has the controller). */
+void RosePan_VoiceSetPaused(int paused);
+
 /* Key on / off, one bit per voice, exactly as SD_S_KON / SD_S_KOFF carry it. */
 void RosePan_VoiceKeyOn(int core, u_int mask);
 void RosePan_VoiceKeyOff(int core, u_int mask);
