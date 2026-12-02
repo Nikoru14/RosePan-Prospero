@@ -3547,13 +3547,12 @@ void SetPerformanceStats(const PerformanceStats &stats)
     AppendProfilerHistory(stats);
 }
 
-#ifdef __PROSPERO__
 /* Who has the pad.  While the overlay is shown and one of its windows or
  * menus has focus, the game reads no input, so steering the overlay does not
  * also walk, turn or press buttons in the game.  Hiding the overlay hands the
  * pad back at once: it drops the focus and stops ImGui's own pad and key
- * navigation, so windows left open are only shown until the overlay comes
- * back (from ReiPan's PS5 build). */
+ * navigation, so windows left open (the Event test, the profiler) are only
+ * shown until the overlay comes back. */
 void UpdateOverlayInputHold()
 {
     ImGuiIO &io = ImGui::GetIO();
@@ -3581,7 +3580,6 @@ void UpdateOverlayInputHold()
                                         ImGuiPopupFlags_AnyPopupLevel);
     RosePan_InputSetOverlaySuppressed(g_show_main_menu_bar && focused ? 1 : 0);
 }
-#endif
 
 void BeginFrame()
 {
@@ -3597,9 +3595,7 @@ void BeginFrame()
     ImGui::NewFrame();
     g_frame_started = true;
     g_frame_rendered = false;
-#ifdef __PROSPERO__
     UpdateOverlayInputHold();
-#endif
 }
 
 void Draw()

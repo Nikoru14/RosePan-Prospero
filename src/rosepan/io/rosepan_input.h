@@ -156,8 +156,8 @@ void RosePan_InputResetBindings(void);
 // pause: the game keeps running, it just stops being driven.
 void RosePan_InputSetSuppressed(int suppressed);
 /* Held apart from the above, which rebinding and text entry set: the game
- * reads no input while an overlay window has focus (the PS5 build, where the
- * overlay is steered with the same controller). */
+ * reads no input while one of the overlay's windows has focus, so steering
+ * the overlay with the controller does not also play the game. */
 void RosePan_InputSetOverlaySuppressed(int suppressed);
 int  RosePan_InputIsSuppressed(void);
 
