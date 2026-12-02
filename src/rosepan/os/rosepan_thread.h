@@ -22,6 +22,13 @@ RosePan_Thread *RosePan_ThreadCreate(RosePan_ThreadEntry entry, void *arg,
                                    const char *name);
 void           RosePan_ThreadDetach(RosePan_Thread *t);
 
+// SDL_CreateThread for the port's own SDL threads (the IOP, its timers, the
+// mixer), with a stack sized for the game rather than the system's default:
+// the PS5's is far smaller than a desktop's.
+struct SDL_Thread;
+struct SDL_Thread *RosePan_SdlThreadCreate(int (*fn)(void *), const char *name,
+                                           void *data);
+
 // Counting semaphores.
 RosePan_Sema *RosePan_SemaCreate(int initial_count);
 void         RosePan_SemaDestroy(RosePan_Sema *s);

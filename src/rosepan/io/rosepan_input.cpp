@@ -90,6 +90,8 @@ static float s_stick_ramp[ROSEPAN_PAD_STICK_COUNT];
 
 // Raised by the rebinding UI while it waits for a key.  See the header.
 static int s_suppressed;
+static int s_base_suppressed;    /* RosePan_InputSetSuppressed */
+static int s_overlay_suppressed; /* RosePan_InputSetOverlaySuppressed */
 
 // Which device the player asked for, by GUID; empty means "first available".
 // Set to 1 whenever the device list may have changed, so the next update
@@ -646,15 +648,31 @@ int RosePan_InputSetStickBinding(int stick, const RosePan_InputStickBinding *in)
     return 1;
 }
 
-void RosePan_InputSetSuppressed(int suppressed)
+static void ApplySuppression(void)
 {
-    s_suppressed = suppressed != 0 ? 1 : 0;
+    s_suppressed = (s_base_suppressed | s_overlay_suppressed) != 0 ? 1 : 0;
 
     // Drop whatever deflection the digital keys had built up, so releasing
     // suppression does not hand the game a stick that is still pushed over.
     if (s_suppressed != 0)
     {
         memset(s_stick_ramp, 0, sizeof(s_stick_ramp));
+    }
+}
+
+void RosePan_InputSetSuppressed(int suppressed)
+{
+    s_base_suppressed = suppressed != 0 ? 1 : 0;
+    ApplySuppression();
+}
+
+void RosePan_InputSetOverlaySuppressed(int suppressed)
+{
+    suppressed = suppressed != 0 ? 1 : 0;
+    if (suppressed != s_overlay_suppressed)
+    {
+        s_overlay_suppressed = suppressed;
+        ApplySuppression();
     }
 }
 

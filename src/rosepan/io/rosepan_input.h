@@ -155,6 +155,10 @@ void RosePan_InputResetBindings(void);
 // without it, pressing Space to bind CROSS also presses CROSS.  It is not a
 // pause: the game keeps running, it just stops being driven.
 void RosePan_InputSetSuppressed(int suppressed);
+/* Held apart from the above, which rebinding and text entry set: the game
+ * reads no input while an overlay window has focus (the PS5 build, where the
+ * overlay is steered with the same controller). */
+void RosePan_InputSetOverlaySuppressed(int suppressed);
 int  RosePan_InputIsSuppressed(void);
 
 // 1 if every binding still matches the built-in defaults.  The settings file

@@ -58,6 +58,7 @@ if(NOT WIN32 AND NOT ANDROID)
                 --disable-swresample
                 --enable-avcodec --enable-avutil --enable-swscale
                 --enable-decoder=mpeg2video --enable-parser=mpegvideo
+                ${ROSEPAN_FFMPEG_CROSS_ARGS}
             BUILD_COMMAND ${MAKE_EXECUTABLE} -j${FFMPEG_BUILD_JOBS}
             INSTALL_COMMAND ${MAKE_EXECUTABLE} install
             BUILD_BYPRODUCTS
@@ -65,12 +66,22 @@ if(NOT WIN32 AND NOT ANDROID)
                 "${FFMPEG_PREFIX}/lib/libavutil.a"
                 "${FFMPEG_PREFIX}/lib/libswscale.a")
 
+    # The PS5 has no separate libm: the math functions come from the
+    # console's libSceLibcInternal, which the toolchain links into every
+    # program.
+    set(FFMPEG_SYSTEM_LIBS Threads::Threads)
+    if(NOT PS5)
+        list(APPEND FFMPEG_SYSTEM_LIBS m)
+    endif()
+    if(CMAKE_DL_LIBS)
+        list(APPEND FFMPEG_SYSTEM_LIBS ${CMAKE_DL_LIBS})
+    endif()
     foreach(ffmpeg_lib IN LISTS ROSEPAN_FFMPEG_LIBS)
         add_library(${ffmpeg_lib} STATIC IMPORTED)
         set_target_properties(${ffmpeg_lib} PROPERTIES
                 IMPORTED_LOCATION "${FFMPEG_PREFIX}/lib/lib${ffmpeg_lib}.a"
                 INTERFACE_INCLUDE_DIRECTORIES "${FFMPEG_INCLUDE_DIR}"
-                INTERFACE_LINK_LIBRARIES "Threads::Threads;m;${CMAKE_DL_LIBS}")
+                INTERFACE_LINK_LIBRARIES "${FFMPEG_SYSTEM_LIBS}")
         add_dependencies(${ffmpeg_lib} ffmpeg_build)
     endforeach()
     set_property(TARGET avcodec swscale APPEND PROPERTY INTERFACE_LINK_LIBRARIES avutil)

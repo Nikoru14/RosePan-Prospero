@@ -3508,9 +3508,28 @@ void ProcessEvent(const SDL_Event *event)
         }
 
         ImGui_ImplSDL3_ProcessEvent(event);
-        if ((event->type == SDL_EVENT_KEY_DOWN && !event->key.repeat &&
-             event->key.scancode == SDL_SCANCODE_F1) ||
-            MenuBarChordPressed(event))
+        bool toggle = (event->type == SDL_EVENT_KEY_DOWN && !event->key.repeat &&
+                       event->key.scancode == SDL_SCANCODE_F1) ||
+                      MenuBarChordPressed(event);
+#ifdef __PROSPERO__
+        /* The console has no keyboard: L3 with R3 shows the bar too, as in
+         * MikuPan's and ReiPan's PS5 builds (L3 with Options opens a
+         * jailbroken console's own menu). */
+        if (event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)
+        {
+            SDL_Gamepad *pad = SDL_GetGamepadFromID(event->gbutton.which);
+            const Uint8 button = event->gbutton.button;
+            if (pad != nullptr &&
+                ((button == SDL_GAMEPAD_BUTTON_RIGHT_STICK &&
+                  SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_LEFT_STICK)) ||
+                 (button == SDL_GAMEPAD_BUTTON_LEFT_STICK &&
+                  SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK))))
+            {
+                toggle = true;
+            }
+        }
+#endif
+        if (toggle)
         {
             g_show_main_menu_bar = !g_show_main_menu_bar;
         }
@@ -3528,6 +3547,42 @@ void SetPerformanceStats(const PerformanceStats &stats)
     AppendProfilerHistory(stats);
 }
 
+#ifdef __PROSPERO__
+/* Who has the pad.  While the overlay is shown and one of its windows or
+ * menus has focus, the game reads no input, so steering the overlay does not
+ * also walk, turn or press buttons in the game.  Hiding the overlay hands the
+ * pad back at once: it drops the focus and stops ImGui's own pad and key
+ * navigation, so windows left open are only shown until the overlay comes
+ * back (from ReiPan's PS5 build). */
+void UpdateOverlayInputHold()
+{
+    ImGuiIO &io = ImGui::GetIO();
+    constexpr ImGuiConfigFlags kNav =
+        ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
+    static bool was_shown = true;
+    if (g_show_main_menu_bar)
+    {
+        io.ConfigFlags |= kNav;
+    }
+    else
+    {
+        io.ConfigFlags &= ~kNav;
+        if (was_shown)
+        {
+            ImGui::SetWindowFocus(nullptr);
+            ImGui::ClosePopupsExceptModals();
+        }
+    }
+    was_shown = g_show_main_menu_bar;
+
+    const bool focused =
+        ImGui::IsWindowFocused(ImGuiFocusedFlags_AnyWindow) ||
+        ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId |
+                                        ImGuiPopupFlags_AnyPopupLevel);
+    RosePan_InputSetOverlaySuppressed(g_show_main_menu_bar && focused ? 1 : 0);
+}
+#endif
+
 void BeginFrame()
 {
     if (!IsInitialized() || g_frame_started)
@@ -3542,6 +3597,9 @@ void BeginFrame()
     ImGui::NewFrame();
     g_frame_started = true;
     g_frame_rendered = false;
+#ifdef __PROSPERO__
+    UpdateOverlayInputHold();
+#endif
 }
 
 void Draw()

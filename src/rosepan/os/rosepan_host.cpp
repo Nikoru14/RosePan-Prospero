@@ -1,4 +1,5 @@
 #include "rosepan_host.h"
+#include "rosepan/rosepan_ps5.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -237,6 +238,9 @@ int RosePan_HostMain(int (*game_main)(void))
         if (quit_at != 0 && SDL_GetTicks() - quit_at > kQuitGraceMs)
         {
             SDL_Log("RosePan host: the game did not exit after quit; exiting");
+#ifdef __PROSPERO__
+            RosePan_Ps5Exit(0);
+#endif
             std::_Exit(0);
         }
     }
